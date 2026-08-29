@@ -307,4 +307,130 @@ The status should equal 1
 The error should include 'unknown argument'
 End
 End
+
+Describe 'git_info'
+It 'prints the header and a row for the current repository'
+When call git_info
+The output should include 'DIRECTORY'
+The output should include 'BRANCH'
+The output should include 'SYNC'
+The output should include 'DIRTY'
+The output should include 'REMOTE'
+The line 2 of output should include "$REPO_MAIN_BRANCH"
+The line 2 of output should include 'no-upstream'
+The line 2 of output should include 'clean'
+The line 2 of output should include '(none)'
+The status should equal 0
+End
+
+It 'labels the row with the repository directory name'
+When call git_info
+The line 2 of output should include "$(basename "$REPO_DIR")"
+End
+
+It 'defaults to the current directory when no DIR is given'
+cd /
+When call git_info "$REPO_DIR"
+The line 2 of output should include "$REPO_MAIN_BRANCH"
+The status should equal 0
+End
+
+It 'omits the header with --no-header'
+When call git_info --no-header
+The output should not include 'DIRECTORY'
+The line 1 of output should include "$REPO_MAIN_BRANCH"
+End
+
+It 'reports a dirty working tree'
+printf 'change\n' >>"$REPO_DIR/file.txt"
+When call git_info
+The line 2 of output should include 'dirty'
+End
+
+It 'reports the remote url when one is configured'
+git remote add origin 'https://example.com/repo.git'
+When call git_info
+The line 2 of output should include 'https://example.com/repo.git'
+End
+
+It 'reports a detached HEAD'
+git checkout -q --detach HEAD
+When call git_info
+The line 2 of output should include 'detached'
+End
+
+It 'reports a directory that is not a git repository'
+mkdir -p "$REPO_DIR/plain"
+When call git_info "$REPO_DIR/plain"
+The line 2 of output should include 'not-a-repo'
+The status should equal 1
+End
+
+It 'does not treat a subdirectory of a repository as a repository'
+mkdir -p "$REPO_DIR/nested"
+When call git_info "$REPO_DIR/nested"
+The line 2 of output should include 'not-a-repo'
+The status should equal 1
+End
+
+It 'fails when DIR does not exist'
+When run git_info "$REPO_DIR/missing"
+The status should equal 1
+The error should include 'not a directory'
+End
+
+It 'rejects unknown arguments'
+When run git_info '--bogus'
+The status should equal 1
+The error should include 'unknown argument'
+End
+
+Describe '--list'
+setup_list() {
+  mkdir -p "$REPO_DIR/sub-a" "$REPO_DIR/sub-b" "$REPO_DIR/plain-dir"
+  git init -q "$REPO_DIR/sub-a"
+  git -C "$REPO_DIR/sub-a" config user.email "test@test.com"
+  git -C "$REPO_DIR/sub-a" config user.name "Test User"
+  git init -q "$REPO_DIR/sub-b"
+  git -C "$REPO_DIR/sub-b" config user.email "test@test.com"
+  git -C "$REPO_DIR/sub-b" config user.name "Test User"
+}
+Before 'setup_list'
+
+It 'prints one row per top-level subdirectory'
+When call git_info --list
+The output should include 'sub-a'
+The output should include 'sub-b'
+The status should equal 0
+End
+
+It 'reports non-repository subdirectories rather than skipping them'
+When call git_info --list
+The output should include 'plain-dir'
+The output should include 'not-a-repo'
+End
+
+It 'prints the header exactly once'
+When call git_info --list
+The line 1 of output should include 'DIRECTORY'
+The line 2 of output should not include 'DIRECTORY'
+The line 3 of output should not include 'DIRECTORY'
+End
+
+It 'lists subdirectories of an explicit DIR'
+cd /
+When call git_info --list "$REPO_DIR"
+The output should include 'sub-a'
+The output should include 'sub-b'
+The status should equal 0
+End
+
+It 'succeeds with only a header when there are no subdirectories'
+rm -rf "$REPO_DIR/sub-a" "$REPO_DIR/sub-b" "$REPO_DIR/plain-dir"
+When call git_info --list
+The line 1 of output should include 'DIRECTORY'
+The status should equal 0
+End
+End
+End
 End

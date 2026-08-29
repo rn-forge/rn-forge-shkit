@@ -47,6 +47,24 @@ run = "bash dist/shkit/install.sh"
 description = "Remove generated dist/ artifacts"
 run = "rm -rf dist/"
 
+[tasks.bump]
+description = "Bump VERSION (patch|minor|major) — writes VERSION only; review and commit yourself"
+usage = '''
+arg "<part>" help="Which part to bump" {
+  choices "patch" "minor" "major"
+}
+'''
+run = """
+IFS=. read -r major minor patch <VERSION || true
+case "${usage_part?}" in
+  major) major=$((major + 1)); minor=0; patch=0 ;;
+  minor) minor=$((minor + 1)); patch=0 ;;
+  patch) patch=$((patch + 1)) ;;
+esac
+printf '%s.%s.%s' "$major" "$minor" "$patch" >VERSION
+echo "Bumped VERSION to $(cat VERSION)"
+"""
+
 [tasks.coverage]
 description = "Run tests under bash with kcov and generate an HTML+lcov coverage report in coverage/"
 run = "shellspec --shell bash --kcov --kcov-options '--include-path=src/lib,src/source.sh,dist/install.sh,dist/shkit/rnfshk.sh,dist/shkit/commands' tests/"
